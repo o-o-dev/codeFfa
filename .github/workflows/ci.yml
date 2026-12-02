@@ -1,0 +1,22 @@
+name: CI
+run-name: ${{github.actor}} is running continuous integration
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "this job was automatically triggered by a ${{github.event_name}} event."
+      - run: echo "This job is now running on a ${{runner.os}} server hosted by the one and only Github"
+      - run: echo "Running CI on branch ${{github.ref_name}} and the repository is ${{github.repository}}"
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck

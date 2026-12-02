@@ -1,0 +1,28 @@
+{
+  "name": "code-chaos",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "db:up": "docker compose -f infra/docker-compose-dev.yml up -d",
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "check": "turbo lint typecheck --continue"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.13.0",
+      "onFail": "download"
+    }
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "turbo": "^2.11.13"
+  }
+}
