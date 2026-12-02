@@ -19,7 +19,15 @@ export default async function Home() {
       </div>
       <div>
         {session?.user ? (
-          <p>You are Signed in {session.user.name}</p>
+          <div>
+            <p>You are Signed in {session.user.name}</p>
+            <Link
+              className="bg-blue-500"
+              href="http://localhost:3000/api/auth/signout"
+            >
+              Sign out
+            </Link>
+          </div>
         ) : (
           <div className="flex flex-row space-x-4">
             <p>you are currently not signed in</p>
