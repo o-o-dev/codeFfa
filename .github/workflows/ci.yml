@@ -9,11 +9,11 @@ jobs:
       - run: echo "this job was automatically triggered by a ${{github.event_name}} event."
       - run: echo "This job is now running on a ${{runner.os}} server hosted by the one and only Github"
       - run: echo "Running CI on branch ${{github.ref_name}} and the repository is ${{github.repository}}"
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
