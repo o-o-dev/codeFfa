@@ -1,5 +1,12 @@
-import { relations } from "drizzle-orm";
-import { index, pgTableCreator, primaryKey } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
+import {
+  index,
+  pgTableCreator,
+  primaryKey,
+  pgEnum,
+  check,
+  unique,
+} from "drizzle-orm/pg-core";
 import { type AdapterAccount } from "next-auth/adapters";
 
 /**
@@ -9,6 +16,25 @@ import { type AdapterAccount } from "next-auth/adapters";
  * @see https://orm.drizzle.team/docs/goodies#multi-project-schema
  */
 export const createTable = pgTableCreator((name) => `chaos_${name}`);
+
+export const difficultyEnum = pgEnum("chaos_difficulty", [
+  "easy",
+  "medium",
+  "hard",
+  "expert",
+  "good_luck",
+]);
+
+export const modeEnum = pgEnum("chaos_mode", ["chaos", "team"]);
+
+export const statusEnum = pgEnum("chaos_room_status", [
+  "lobby",
+  "playing",
+  "results",
+  "closed",
+]);
+
+export const roleEnum = pgEnum("chaos_room_role", ["player", "spectator"]);
 
 export const users = createTable("user", (d) => ({
   id: d
@@ -53,7 +79,7 @@ export const accounts = createTable(
   (t) => [
     primaryKey({ columns: [t.provider, t.providerAccountId] }),
     index("account_user_id_idx").on(t.userId),
-  ]
+  ],
 );
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -70,7 +96,7 @@ export const sessions = createTable(
       .references(() => users.id),
     expires: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
   }),
-  (t) => [index("t_user_id_idx").on(t.userId)]
+  (t) => [index("t_user_id_idx").on(t.userId)],
 );
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
@@ -84,5 +110,112 @@ export const verificationTokens = createTable(
     token: d.varchar({ length: 255 }).notNull(),
     expires: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
   }),
-  (t) => [primaryKey({ columns: [t.identifier, t.token] })]
+  (t) => [primaryKey({ columns: [t.identifier, t.token] })],
+);
+
+export const players = createTable("player", (d) => ({
+  id: d.uuid().primaryKey(),
+  userId: d
+    .varchar({ length: 255 })
+    .unique()
+    .references(() => users.id, { onDelete: "set null" }),
+  displayName: d.varchar({ length: 50 }).notNull(),
+  createdAt: d
+    .timestamp({ mode: "date", withTimezone: true, precision: 6 })
+    .defaultNow()
+    .notNull(),
+}));
+
+type TestCase = {
+  args: unknown[];
+  expected: unknown;
+};
+
+type CompareMode =
+  | { mode: "exact" }
+  | { mode: "unordered" }
+  | { mode: "float_tol"; tol?: number };
+
+export type ProblemTests = {
+  compare: CompareMode;
+  visible: TestCase[];
+  hidden: TestCase[];
+};
+
+export const problems = createTable(
+  "problem",
+  (d) => ({
+    id: d.integer().primaryKey().generatedAlwaysAsIdentity(),
+    slug: d.varchar({ length: 255 }).unique().notNull(),
+    title: d.varchar({ length: 255 }).notNull(),
+    promptMd: d.text().notNull(),
+    difficulty: difficultyEnum().notNull(),
+    starterCode: d.text().notNull(),
+    entryFunction: d.text().notNull(),
+    tests: d.jsonb().$type<ProblemTests>().notNull(),
+    timeLimitMs: d.integer().default(2000).notNull(),
+    isPublic: d.boolean().default(true).notNull(),
+  }),
+  (t) => [
+    check(
+      "problem_time_limit_range",
+      sql`${t.timeLimitMs} BETWEEN 100 and 5000`,
+    ),
+  ],
+);
+
+export type RoomSettings = {
+  durationSec: number;
+  maxPlayers: number;
+  visibility: "public" | "private";
+  editCooldownMs: number;
+  lineLocks: boolean;
+  saboteur: boolean;
+  runCooldownMs: number;
+  governance: "anarchy" | "democracy";
+};
+
+export const rooms = createTable("room", (d) => ({
+  id: d.uuid().primaryKey().defaultRandom(),
+  code: d.varchar({ length: 6 }).unique().notNull(),
+  mode: modeEnum().notNull(),
+  status: statusEnum().default("lobby").notNull(),
+  hostPlayerId: d
+    .uuid()
+    .references(() => players.id, { onDelete: "no action" })
+    .notNull(),
+  problemId: d
+    .integer()
+    .references(() => problems.id, { onDelete: "no action" }),
+  settings: d.jsonb().$type<Partial<RoomSettings>>().default({}).notNull(),
+  createdAt: d
+    .timestamp({ mode: "date", withTimezone: true, precision: 6 })
+    .defaultNow()
+    .notNull(),
+  closedAt: d.timestamp({ mode: "date", withTimezone: true, precision: 6 }),
+}));
+
+export const roomPlayers = createTable(
+  "room_player",
+  (d) => ({
+    roomId: d
+      .uuid()
+      .references(() => rooms.id, { onDelete: "no action" })
+      .notNull(),
+    playerId: d
+      .uuid()
+      .references(() => players.id, { onDelete: "no action" })
+      .notNull(),
+    role: roleEnum().notNull(),
+    color: d.varchar({ length: 7 }).notNull(),
+    joinedAt: d
+      .timestamp({ mode: "date", withTimezone: true, precision: 6 })
+      .defaultNow()
+      .notNull(),
+    leftAt: d.timestamp({ mode: "date", withTimezone: true, precision: 6 }),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.roomId, t.playerId] }),
+    unique("room_player_color").on(t.roomId, t.color),
+  ],
 );
