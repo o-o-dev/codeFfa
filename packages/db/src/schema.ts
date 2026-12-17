@@ -9,12 +9,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { type AdapterAccount } from "next-auth/adapters";
 
-/**
- * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
- * database instance for multiple projects.
- *
- * @see https://orm.drizzle.team/docs/goodies#multi-project-schema
- */
 export const createTable = pgTableCreator((name) => `chaos_${name}`);
 
 export const difficultyEnum = pgEnum("chaos_difficulty", [
@@ -25,7 +19,7 @@ export const difficultyEnum = pgEnum("chaos_difficulty", [
   "good_luck",
 ]);
 
-export const modeEnum = pgEnum("chaos_mode", ["chaos", "team"]);
+export const modeEnum = pgEnum("chaos_room_mode", ["chaos", "team"]);
 
 export const statusEnum = pgEnum("chaos_room_status", [
   "lobby",
@@ -206,7 +200,7 @@ export const roomPlayers = createTable(
       .uuid()
       .references(() => players.id, { onDelete: "no action" })
       .notNull(),
-    role: roleEnum().notNull(),
+    role: roleEnum().notNull().default("player"),
     color: d.varchar({ length: 7 }).notNull(),
     joinedAt: d
       .timestamp({ mode: "date", withTimezone: true, precision: 6 })
@@ -214,8 +208,5 @@ export const roomPlayers = createTable(
       .notNull(),
     leftAt: d.timestamp({ mode: "date", withTimezone: true, precision: 6 }),
   }),
-  (t) => [
-    primaryKey({ columns: [t.roomId, t.playerId] }),
-    unique("room_player_color").on(t.roomId, t.color),
-  ],
+  (t) => [primaryKey({ columns: [t.roomId, t.playerId] })],
 );
